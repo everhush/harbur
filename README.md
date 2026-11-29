@@ -1004,3 +1004,7 @@ Before releasing architectural or workflow changes, verify that:
 - documentation distinguishes current behavior from aspirational changes.
 
 Keep this README aligned with product behavior whenever architecture, workflows, or operational requirements change.
+
+## GSoC 2027 MVP submissions
+
+Submit a pull request to the [`mvp-gsoc-2027` branch](https://github.com/everhush/harbur/tree/mvp-gsoc-2027/MVP), placing independent work under `MVP/<GitHub username>/`. Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://everhush.vercel.app/ideas/gsoc/2027). Do not submit MVPs against the default development branch.
