@@ -9,6 +9,6 @@ This branch is for independent applicant submissions only. The project source co
 3. Put your implementation, README, reproducible setup and test instructions, showcase video link and live demo URL (where applicable) inside your own directory. Keep secrets and private data out of the submission; respect applicable licenses and attribution.
 4. Open a pull request targeting `mvp-gsoc-2027`, not the default branch. Do not change shared files, another contributor's directory or repository-level configuration.
 
-Read the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and [project idea and evaluation instructions](https://everhush.vercel.app/ideas/gsoc/2027/harbur).
+Read the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595629273251901).
 
 This branch does not contain project CI workflows. A submission merge is not an evaluation pass or a selection decision.
