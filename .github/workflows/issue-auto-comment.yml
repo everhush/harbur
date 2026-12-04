@@ -4,6 +4,11 @@ on:
   issues:
     types: [opened, reopened]
   workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Open issue number to receive the forum link'
+        required: true
+        type: number
 
 permissions:
   issues: write
@@ -14,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
-      group: issue-discord-redirect
+      group: issue-discord-redirect-${{ github.event.issue.number || inputs.issue_number }}
       cancel-in-progress: false
     steps:
       - name: Add project forum link once
@@ -34,7 +39,7 @@ jobs:
             ].join("\n");
             const params = {owner: context.repo.owner, repo: context.repo.repo};
             const issues = context.eventName === "workflow_dispatch"
-              ? await github.paginate(github.rest.issues.listForRepo, {...params, state: "open", per_page: 100})
+              ? [(await github.rest.issues.get({...params, issue_number: Number(context.payload.inputs.issue_number)})).data]
               : [context.payload.issue];
             for (const issue of issues) {
               if (!issue || issue.pull_request || issue.state !== "open" || issue.user?.type === "Bot") continue;
