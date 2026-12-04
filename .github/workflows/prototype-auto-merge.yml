@@ -22,9 +22,8 @@ concurrency:
 
 jobs:
   gate:
-    # Sandbox enabled explicitly. For production set both variables only after
-    # the repository-specific integration and ruleset audit passes.
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.repository == 'everhush/test_devops' || (vars.PROTOTYPE_AUTOMERGE_ENABLED == 'true' && vars.PROTOTYPE_AUTOMERGE_REPOSITORY == github.repository))
+    # Enabled by default; execute only from the trusted default branch.
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -32,8 +31,6 @@ jobs:
       pull-requests: read
     env:
       GH_TOKEN: ${{ github.token }}
-      ENABLED_REPO: ${{ vars.PROTOTYPE_AUTOMERGE_REPOSITORY }}
-      ENABLED: ${{ vars.PROTOTYPE_AUTOMERGE_ENABLED }}
     steps:
       - name: Validate metadata and squash merge
         shell: bash
@@ -48,10 +45,6 @@ jobs:
           # PR source execution, artifacts, caches, or additional secrets.
           REPO = os.environ["GITHUB_REPOSITORY"]
           REPO_ID = int(os.environ["GITHUB_REPOSITORY_ID"])
-          if REPO != "everhush/test_devops" and not (
-              os.environ["ENABLED"] == "true" and os.environ["ENABLED_REPO"] == REPO
-          ):
-              raise SystemExit("Disabled")
           ROOT = "https://api.github.com/repos/" + REPO + "/"
           BASE = re.compile(r"prototype-[A-Za-z0-9][A-Za-z0-9._-]*\Z")
           LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\Z")
@@ -174,9 +167,8 @@ jobs:
               prefix="PROTOTYPE/"+login+"/"
               bsha,hsha=oid(pr["base"]["sha"]),oid(pr["head"]["sha"])
               require(branch_sha(base)==bsha,"Base changed; retry after refresh")
-              if REPO != "everhush/test_devops":
-                  require(api("branches/"+quote(base,safe="")).get("protected") is True,"Prototype branch is unprotected")
-                  require(api("branches/"+quote(os.environ["DEFAULT_BRANCH"],safe="")).get("protected") is True,"Default branch is unprotected")
+              require(api("branches/"+quote(base,safe="")).get("protected") is True,"Prototype branch is unprotected")
+              require(api("branches/"+quote(os.environ["DEFAULT_BRANCH"],safe="")).get("protected") is True,"Default branch is unprotected")
               require(pr.get("mergeable") is True and pr.get("mergeable_state") in ("clean","unstable"),"Not mergeable or blocked")
               merge_sha=oid(pr["merge_commit_sha"])
               files=files_for(pr)
