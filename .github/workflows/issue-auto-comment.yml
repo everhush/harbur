@@ -1,0 +1,45 @@
+name: Direct issue discussion to the project forum
+
+on:
+  issues:
+    types: [opened, reopened]
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  redirect:
+    if: github.repository == 'everhush/harbur' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: issue-discord-redirect
+      cancel-in-progress: false
+    steps:
+      - name: Add project forum link once
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        with:
+          script: |
+            const discordUrl = "https://discord.com/channels/1576086775686893618/1576595542606090450";
+            const marker = "<!-- everhush-discord-redirect: 1576595542606090450 -->";
+            const body = [
+              "Thank you for opening an issue.",
+              "",
+              "For project questions, discussion and contribution coordination, visit the [project forum on Discord](" + discordUrl + "). Keep reproducible bug reports, implementation details and issue status here on GitHub.",
+              "",
+              "If you find this project useful, a GitHub star is appreciated.",
+              "",
+              marker
+            ].join("\n");
+            const params = {owner: context.repo.owner, repo: context.repo.repo};
+            const issues = context.eventName === "workflow_dispatch"
+              ? await github.paginate(github.rest.issues.listForRepo, {...params, state: "open", per_page: 100})
+              : [context.payload.issue];
+            for (const issue of issues) {
+              if (!issue || issue.pull_request || issue.state !== "open" || issue.user?.type === "Bot") continue;
+              const args = {...params, issue_number: issue.number};
+              const comments = await github.paginate(github.rest.issues.listComments, {...args, per_page: 100});
+              if (comments.some(c => c.user?.login === "github-actions[bot]" && (c.body || "").includes(marker))) continue;
+              await github.rest.issues.createComment({...args, body});
+            }
