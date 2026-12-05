@@ -1,10 +1,5 @@
 import { createServerFn } from "@tanstack/react-start"
-import {
-	clearSession,
-	getRequestHeader,
-	updateSession,
-	useSession,
-} from "@tanstack/react-start/server"
+import { getRequestHeader } from "@tanstack/react-start/server"
 import { createHmac, timingSafeEqual } from "node:crypto"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
@@ -67,20 +62,8 @@ import {
 	type Actor,
 	type RepositoryManifest,
 } from "./types"
+import { getAppSession } from "./session.server"
 import { timed, timedWithBreakdown } from "./timing"
-
-const SESSION_NAME =
-	process.env.NODE_ENV === "production"
-		? APP_SESSION.productionCookieName
-		: APP_SESSION.developmentCookieName
-
-type AppSession = {
-	user: {
-		id: string
-		email: string
-		role: Actor["role"]
-	}
-}
 
 const repositoryUploadFileMetadataSchema = z.object({
 	path: z.string().min(1),
@@ -227,20 +210,6 @@ function serverSecret() {
 		throw new Error("Server Google client secret is not configured.")
 	}
 	return clientSecret
-}
-
-function getSessionConfig() {
-	return {
-		password: `${APP_SESSION.passwordPrefix}:${serverSecret()}`,
-		name: SESSION_NAME,
-		maxAge: APP_SESSION.maxAgeSeconds,
-		cookie: {
-			httpOnly: true,
-			sameSite: "lax" as const,
-			secure: process.env.NODE_ENV === "production",
-			path: "/",
-		},
-	}
 }
 
 function currentRequestOrigin() {
@@ -400,10 +369,6 @@ function verifyZipDownloadTicket(ticket: string) {
 	return payload
 }
 
-async function getAppSession() {
-	return await useSession<AppSession>(getSessionConfig())
-}
-
 function roleForEmail(email: string): Actor["role"] {
 	return isAdminEmail(email, process.env[APP_ENV.adminEmails] ?? "")
 		? "admin"
@@ -413,10 +378,11 @@ function roleForEmail(email: string): Actor["role"] {
 async function requireSession() {
 	assertSameOriginRequest()
 	const session = await getAppSession()
-	const user = session.data.user
+	const user = session.user
 	if (!user) throw new Error("Sign in first.")
 	const refreshedUser = { ...user, role: roleForEmail(user.email) }
-	await updateSession(getSessionConfig(), { user: refreshedUser })
+	session.user = refreshedUser
+	await session.save()
 	return {
 		session,
 		user: refreshedUser,
@@ -430,12 +396,13 @@ async function requireSession() {
 
 async function optionalActor() {
 	const session = await getAppSession()
-	const user = session.data.user
+	const user = session.user
 	if (!user) {
 		return ANONYMOUS_ACTOR
 	}
 	const refreshedUser = { ...user, role: roleForEmail(user.email) }
-	await updateSession(getSessionConfig(), { user: refreshedUser })
+	session.user = refreshedUser
+	await session.save()
 	return {
 		id: refreshedUser.id,
 		email: refreshedUser.email,
@@ -1050,10 +1017,11 @@ export const getAuthConfig = createServerFn({ method: "GET" }).handler(
 export const getSessionState = createServerFn({ method: "GET" }).handler(
 	async () => {
 		const session = await getAppSession()
-		const user = session.data.user
+		const user = session.user
 		if (!user) return { user: null }
 		const refreshedUser = { ...user, role: roleForEmail(user.email) }
-		await updateSession(getSessionConfig(), { user: refreshedUser })
+		session.user = refreshedUser
+		await session.save()
 		return { user: refreshedUser }
 	},
 )
@@ -1075,7 +1043,7 @@ export const getDriveState = createServerFn({ method: "GET" }).handler(
 )
 
 export const getRepositoryDriveState = createServerFn({ method: "GET" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1101,7 +1069,7 @@ export const getRepositoryDriveState = createServerFn({ method: "GET" })
 	})
 
 export const loginWithGoogle = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			code: z.string().min(1),
 			redirectUri: z.string().url(),
@@ -1116,19 +1084,22 @@ export const loginWithGoogle = createServerFn({ method: "POST" })
 			throw new Error("Google authorization returned no identity token.")
 		}
 		const user = await verifyGoogleIdentityToken(auth.id_token)
-		await updateSession(getSessionConfig(), { user })
+		const session = await getAppSession()
+		session.user = user
+		await session.save()
 		return { user }
 	})
 
 export const logoutSession = createServerFn({ method: "POST" }).handler(
 	async () => {
-		await clearSession(getSessionConfig())
+		const session = await getAppSession()
+		session.destroy()
 		return { ok: true }
 	},
 )
 
 export const connectOwnerDriveServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			code: z.string().min(1),
 			redirectUri: z.string().url(),
@@ -1170,7 +1141,7 @@ export const connectOwnerDriveServer = createServerFn({ method: "POST" })
 	})
 
 export const beginZipUploadServer = createServerFn({ method: "POST" })
-	.inputValidator((input: unknown) => beginZipUploadInputSchema.parse(input))
+	.validator((input: unknown) => beginZipUploadInputSchema.parse(input))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		assertUploadSessionRate(actor.email)
@@ -1273,7 +1244,7 @@ export const beginZipUploadServer = createServerFn({ method: "POST" })
 	})
 
 export const completeRepositoryUploadServer = createServerFn({ method: "POST" })
-	.inputValidator((input: unknown) =>
+	.validator((input: unknown) =>
 		completeRepositoryUploadInputSchema.parse(input),
 	)
 	.handler(async ({ data }) => {
@@ -1312,7 +1283,7 @@ export const completeRepositoryUploadServer = createServerFn({ method: "POST" })
 	})
 
 export const cancelZipUploadServer = createServerFn({ method: "POST" })
-	.inputValidator((input: unknown) => cancelZipUploadInputSchema.parse(input))
+	.validator((input: unknown) => cancelZipUploadInputSchema.parse(input))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		const ticket = verifyZipUploadTicket(data.uploadTicket)
@@ -1330,7 +1301,7 @@ export const cancelZipUploadServer = createServerFn({ method: "POST" })
 export const completeGitHubMirrorSyncUploadServer = createServerFn({
 	method: "POST",
 })
-	.inputValidator((input: unknown) =>
+	.validator((input: unknown) =>
 		completeGitHubMirrorSyncUploadInputSchema.parse(input),
 	)
 	.handler(async ({ data }) => {
@@ -1372,7 +1343,7 @@ export const completeGitHubMirrorSyncUploadServer = createServerFn({
 	})
 
 export const watchRepositoryServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({ repositoryId: z.string().min(1), watched: z.boolean() }),
 	)
 	.handler(async ({ data }) => {
@@ -1413,7 +1384,7 @@ export const markNotificationsReadServer = createServerFn({
 })
 
 export const deleteRepositoryServer = createServerFn({ method: "POST" })
-	.inputValidator(z.object({ repositoryId: z.string().min(1) }))
+	.validator(z.object({ repositoryId: z.string().min(1) }))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		requireAdmin(actor)
@@ -1434,7 +1405,7 @@ export const deleteRepositoryServer = createServerFn({ method: "POST" })
 	})
 
 export const updateSettingsServer = createServerFn({ method: "POST" })
-	.inputValidator((data) => appSettingsSchema.parse(data))
+	.validator((data) => appSettingsSchema.parse(data))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		requireAdmin(actor)
@@ -1454,7 +1425,7 @@ export const updateSettingsServer = createServerFn({ method: "POST" })
 	})
 
 export const updateUserNameServer = createServerFn({ method: "POST" })
-	.inputValidator(z.object({ ownerName: z.string().min(1) }))
+	.validator(z.object({ ownerName: z.string().min(1) }))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		const accessToken = await ownerDriveAccessToken()
@@ -1474,7 +1445,7 @@ export const updateUserNameServer = createServerFn({ method: "POST" })
 	})
 
 export const connectBackupDriveServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			code: z.string().min(1),
 			redirectUri: z.string().url(),
@@ -1506,7 +1477,7 @@ export const connectBackupDriveServer = createServerFn({ method: "POST" })
 	})
 
 export const disconnectBackupDriveServer = createServerFn({ method: "POST" })
-	.inputValidator(z.object({ targetId: z.string().min(1) }))
+	.validator(z.object({ targetId: z.string().min(1) }))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		requireAdmin(actor)
@@ -1526,7 +1497,7 @@ export const disconnectBackupDriveServer = createServerFn({ method: "POST" })
 	})
 
 export const deleteBackupDriveServer = createServerFn({ method: "POST" })
-	.inputValidator(z.object({ targetId: z.string().min(1) }))
+	.validator(z.object({ targetId: z.string().min(1) }))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		requireAdmin(actor)
@@ -1556,7 +1527,7 @@ export const deleteBackupDriveServer = createServerFn({ method: "POST" })
 	})
 
 export const updateRepositoryAccessServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1588,7 +1559,7 @@ export const updateRepositoryAccessServer = createServerFn({ method: "POST" })
 	})
 
 export const createIssueServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1612,7 +1583,7 @@ export const createIssueServer = createServerFn({ method: "POST" })
 	)
 
 export const commentOnIssueServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1635,7 +1606,7 @@ export const commentOnIssueServer = createServerFn({ method: "POST" })
 	)
 
 export const editIssueTitleServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1658,7 +1629,7 @@ export const editIssueTitleServer = createServerFn({ method: "POST" })
 	)
 
 export const editIssueMessageServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1682,7 +1653,7 @@ export const editIssueMessageServer = createServerFn({ method: "POST" })
 	)
 
 export const transitionIssueServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1709,7 +1680,7 @@ export const transitionIssueServer = createServerFn({ method: "POST" })
 export const completePullRequestUploadServer = createServerFn({
 	method: "POST",
 })
-	.inputValidator((input: unknown) =>
+	.validator((input: unknown) =>
 		completePullRequestUploadInputSchema.parse(input),
 	)
 	.handler(async ({ data }) => {
@@ -1748,7 +1719,7 @@ export const completePullRequestUploadServer = createServerFn({
 	})
 
 export const commentOnPullRequestServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1771,7 +1742,7 @@ export const commentOnPullRequestServer = createServerFn({ method: "POST" })
 	)
 
 export const editPullRequestTitleServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1794,7 +1765,7 @@ export const editPullRequestTitleServer = createServerFn({ method: "POST" })
 	)
 
 export const editPullRequestMessageServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1818,7 +1789,7 @@ export const editPullRequestMessageServer = createServerFn({ method: "POST" })
 	)
 
 export const reviewPullRequestServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1840,7 +1811,7 @@ export const reviewPullRequestServer = createServerFn({ method: "POST" })
 	)
 
 export const closePullRequestServer = createServerFn({ method: "POST" })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1862,7 +1833,7 @@ export const closePullRequestServer = createServerFn({ method: "POST" })
 	)
 
 export const mergePullRequestServer = createServerFn({ method: "POST" })
-	.inputValidator((input: unknown) => mergePullRequestInputSchema.parse(input))
+	.validator((input: unknown) => mergePullRequestInputSchema.parse(input))
 	.handler(async ({ data }) => {
 		const { actor } = await requireSession()
 		return await runRepositoryWrite(
@@ -1889,7 +1860,7 @@ export const mergePullRequestServer = createServerFn({ method: "POST" })
 export const createRepositoryZipDownloadLinkServer = createServerFn({
 	method: "POST",
 })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1921,7 +1892,7 @@ export const createRepositoryZipDownloadLinkServer = createServerFn({
 export const createPullRequestZipDownloadLinkServer = createServerFn({
 	method: "POST",
 })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1956,7 +1927,7 @@ export const createPullRequestZipDownloadLinkServer = createServerFn({
 export const createPullRequestBaseZipDownloadLinkServer = createServerFn({
 	method: "POST",
 })
-	.inputValidator(
+	.validator(
 		z.object({
 			repositoryId: z.string().min(1),
 			repositoryRootFolderId: repositoryRootFolderIdSchema,
@@ -1989,7 +1960,7 @@ export const createPullRequestBaseZipDownloadLinkServer = createServerFn({
 	})
 
 export const revokeZipDownloadLinkServer = createServerFn({ method: "POST" })
-	.inputValidator(revokeZipDownloadInputSchema)
+	.validator(revokeZipDownloadInputSchema)
 	.handler(async ({ data }) => {
 		const ticket = verifyZipDownloadTicket(data.downloadTicket)
 		const actor = await optionalActor()
