@@ -3,7 +3,7 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [master, fix/security-dependencies-2026-12-05]
   pull_request:
     branches-ignore: ['prototype-*']
 
