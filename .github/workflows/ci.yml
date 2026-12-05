@@ -2,8 +2,13 @@ name: CI
 
 on:
   workflow_dispatch:
+  push:
+    branches: [master]
   pull_request:
     branches-ignore: ['prototype-*']
+
+permissions:
+  contents: read
 
 jobs:
   ci:
