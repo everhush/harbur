@@ -13,7 +13,10 @@ vi.mock("@tanstack/react-start/server", () => ({
 describe("encrypted application sessions", () => {
 	beforeEach(() => {
 		jar.clear()
-		vi.stubEnv(APP_ENV.googleDriveClientSecret, "test-only-session-secret-not-used-in-production")
+		vi.stubEnv(
+			APP_ENV.googleDriveClientSecret,
+			"test-only-session-secret-not-used-in-production",
+		)
 	})
 	afterEach(() => vi.unstubAllEnvs())
 
