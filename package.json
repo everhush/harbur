@@ -27,6 +27,7 @@
 		"diff": "^9.0.0",
 		"fflate": "^0.8.3",
 		"ignore": "^7.0.6",
+		"iron-session": "9.1.1",
 		"katex": "^0.18.4",
 		"lucide-react": "^0.545.0",
 		"react": "^19.2.0",
