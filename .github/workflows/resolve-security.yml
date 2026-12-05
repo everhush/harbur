@@ -1,0 +1,32 @@
+name: Resolve compatible security updates
+on:
+  push:
+    branches: [fix/security-dependencies-2026-12-05]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Inspect audit and resolve compatible updates without executing dependencies
+        shell: bash
+        run: |
+          set +e
+          npm audit --json > /tmp/before.json
+          npm audit fix --package-lock-only --ignore-scripts --no-fund
+          fix_status=$?
+          npm audit --json > /tmp/after.json
+          npm audit --omit=dev --json > /tmp/production.json
+          set -e
+          echo "Resolver status: $fix_status"
+          node -e 'for(const n of ["before","after","production"]){const a=require("/tmp/"+n+".json");if(!a.metadata?.vulnerabilities)throw Error("audit unavailable "+n);console.log(n,JSON.stringify(a.metadata.vulnerabilities));for(const [k,v] of Object.entries(a.vulnerabilities))console.log(JSON.stringify({package:k,severity:v.severity,range:v.range,fix:v.fixAvailable,via:v.via.map(x=>typeof x==="string"?x:{title:x.title,range:x.range,url:x.url})}));}'
+          git diff --check
+          echo BEGIN_CANDIDATE_DIFF
+          git diff --no-color -- package.json package-lock.json
+          echo END_CANDIDATE_DIFF
