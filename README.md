@@ -37,3 +37,5 @@ The [technical reference](TECHNICAL.md) preserves the complete architecture, API
 ## GSoC 2027 prototype submissions
 
 Submit a pull request to the [`prototype-gsoc-2027` branch](https://github.com/everhush/harbur/tree/prototype-gsoc-2027/PROTOTYPE), placing independent work under `PROTOTYPE/<GitHub username>/`. Submit one consolidated prototype covering the project scope. Start its PR title with `[PROTOTYPE]` (e.g. `[PROTOTYPE] your-github-username`). Include source, reproducible run/test instructions, a showcase video link and a live demo URL where applicable. Follow the [official rules](https://discord.com/channels/1576086775686893618/1576086775686893620) and the [project-specific evaluation](https://discord.com/channels/1576086775686893618/1576595629273251901). Do not submit prototypes against the default development branch.
+
+Automated submission validation limits: at most 500 changed files, 25 MiB per file (including showcase videos), and 50 MiB total per submission directory. Validation runs via PR comments (`issue_comment`), manual dispatch, and scheduled fallback reconciliation.

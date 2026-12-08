@@ -4,10 +4,12 @@ on:
   # Match existing prototype-* branches during API reconciliation, regardless of year.
   # Production activation requires externally enforced branch rules and integration isolation.
   # A rename or deletion is accepted only inside the authenticated author's folder.
-  # A draft becoming ready is picked up on the next reconciliation.
+  # A draft becoming ready is picked up on PR comment events, manual dispatch, or scheduled reconciliation.
   # Run only trusted default-branch workflow code. Do not opt out of the
   # public-repository pull_request_target event security policy.
   workflow_dispatch:
+  issue_comment:
+    types: [created, edited]
   schedule:
     - cron: '*/10 * * * *'
   push:
@@ -23,7 +25,9 @@ concurrency:
 jobs:
   gate:
     # Enabled by default; execute only from the trusted default branch.
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request != null)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,7 +53,8 @@ jobs:
           BASE = re.compile(r"prototype-[A-Za-z0-9][A-Za-z0-9._-]*\Z")
           LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?\Z")
           SHA = re.compile(r"[0-9a-f]{40}\Z")
-          MAX_FILES, MAX_BLOB, MAX_TOTAL = 500, 5*1024*1024, 50*1024*1024
+          # Showcase videos up to 25 MiB are allowed within the 50 MiB total submission cap.
+          MAX_FILES, MAX_BLOB, MAX_TOTAL = 500, 25*1024*1024, 50*1024*1024
           class Reject(Exception):
               pass
           class NoRedirect(HTTPRedirectHandler):
@@ -261,6 +266,7 @@ jobs:
                   raise AssertionError("Expected rejection")
               assert BASE.fullmatch("prototype-gsoc-2030")
               assert BASE.fullmatch("prototype-sandbox")
+              assert MAX_FILES == 500 and MAX_BLOB == 25*1024*1024 and MAX_TOTAL == 50*1024*1024
               blob=("blob","100644","a"*40,1)
               isolated_base({"README.md":blob,"PROTOTYPE/[username]/.gitkeep":blob})
               rejected(lambda: isolated_base({"README.md":blob}))
@@ -295,7 +301,8 @@ jobs:
               print("Trusted regression checks passed")
           regression_checks()
           # Reconciliation: no branch creation, bounded inventory, no ordinary PRs.
-          for p in pages("pulls?state=open",500):
+          # Process oldest-submitted prototype PRs first for FIFO fairness.
+          for p in pages("pulls?state=open&sort=created&direction=asc",500):
               if BASE.fullmatch(p["base"]["ref"]):
                   process(int(p["number"]))
           PY
