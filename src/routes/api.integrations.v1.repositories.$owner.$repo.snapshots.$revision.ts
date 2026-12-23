@@ -21,10 +21,7 @@ export const Route = createFileRoute(
 						status: 307,
 						headers: {
 							Location: link.fetchUrl,
-							"Cache-Control":
-								repository.visibility === "public"
-									? "public, max-age=31536000, immutable"
-									: "private, no-store",
+							"Cache-Control": "private, no-store",
 							"Content-Disposition": `attachment; filename="${repository.name}-${snapshot.revision}.zip"`,
 							ETag: `"${snapshot.sha256}"`,
 							Vary: "Authorization",
