@@ -1,0 +1,12 @@
+{
+	"compilerOptions": {
+		"strict": true,
+		"noEmit": true,
+		"target": "es2023",
+		"module": "nodenext",
+		"allowImportingTsExtensions": true,
+		"types": ["node"],
+		"typeRoots": ["./node_modules/@types"]
+	},
+	"include": ["*.ts"]
+}
