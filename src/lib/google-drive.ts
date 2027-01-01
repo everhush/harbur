@@ -538,7 +538,7 @@ export async function deleteGoogleDriveAppDataDocument(accessToken: string) {
 
 async function findGoogleDriveResultsFolder(accessToken: string) {
 	const query = encodeURIComponent(
-		`name='${escapeDriveQueryValue(GOOGLE_DRIVE_RESULTS_FOLDER_NAME)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+		`name='${escapeDriveQueryValue(GOOGLE_DRIVE_RESULTS_FOLDER_NAME)}' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'root' in parents`,
 	)
 	const response = await driveJsonRequest<{
 		files?: GoogleDriveFile[]
