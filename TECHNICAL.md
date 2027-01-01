@@ -96,7 +96,7 @@ All ordinary application modules are isomorphic by default because this is TanSt
 - React 19.2.
 - TanStack React Router and TanStack React Start, installed with the `latest` range in the current package.
 - Vite 8 with Nitro 3 nightly as the production server runtime.
-- Node 22 in Netlify configuration, Node 24 in Nix and CI. Standardize on Node 24 for local development and deployment because CI is the strongest compatibility signal.
+- Node 24 in `.nvmrc`, Nix, CI, and the Netlify build configuration.
 - React Compiler through `@vitejs/plugin-react` plus the Rolldown Babel adapter.
 
 ### 2.2 UI and content
@@ -868,7 +868,7 @@ Development runs Vite on port 3000. `predev` formats the repository and regenera
 
 ### 16.5 Deployment
 
-Netlify builds with `npm run build`, publishes `dist`, and requests Node 22, while current Nitro actually writes `.output`. This mismatch should be validated/fixed before relying on Netlify. The generated Nitro preset is `node-server`; preview uses `npx vite preview`. CI runs checkout, Node 24, `npm ci`, check, lint, test, and build on PR or manual dispatch.
+Netlify builds with Node 24 and `npm run build`. The `NITRO_PRESET=netlify` build environment setting makes Nitro write the public assets to `dist` and the server function to `.netlify/functions-internal/server`. To check those outputs locally, set the same environment variable before running `npm run build`. A local build without a hosting preset uses `node-server`, writes to `.output`, and can be previewed with `npx vite preview`. CI runs checkout, Node 24, `npm ci`, check, lint, test, and build on PR or manual dispatch.
 
 ## 17. Suggested development order
 
@@ -969,10 +969,9 @@ The following product-description, diagram, configuration, and runtime details d
 11. Current TanStack build warns that `createServerFn().inputValidator()` is deprecated in favor of `.validator()`.
 12. Vitest prints `ReferenceError: module is not defined` from React plus a delayed-close warning, yet reports all tests passing and exits successfully.
 13. `predev` runs the formatter, so starting development can modify source formatting.
-14. Netlify says publish `dist`, while the current Nitro build outputs `.output`; deployment needs explicit confirmation.
-15. Snapshot metadata/events live in one global document and grow without pruning.
-16. Names may contain spaces and are placed into URL path params; all navigation must preserve router encoding.
-17. Repository settings and owner-Name changes update the manifest objects stored in global app-data but do not rewrite existing `harbur.repository.json` files, so portable manifests can retain creation-time owner/name/access/policy values.
+14. Snapshot metadata/events live in one global document and grow without pruning.
+15. Names may contain spaces and are placed into URL path params; all navigation must preserve router encoding.
+16. Repository settings and owner-Name changes update the manifest objects stored in global app-data but do not rewrite existing `harbur.repository.json` files, so portable manifests can retain creation-time owner/name/access/policy values.
 
 ## 21. Production hardening opportunities (not current behavior)
 
@@ -982,7 +981,6 @@ These changes are not currently implemented, but are useful candidates for futur
 - Add the documented public archive route or remove it from public claims.
 - Decide between global user state and per-user documents, then make code/docs/diagrams consistent.
 - Add explicit repository-registry recovery from manifests.
-- Resolve the Netlify output directory and Node version mismatch.
 - Cap/prune integration events and snapshots with a retention contract.
 - Strengthen cross-document rename/merge recovery with operation journals.
 - Fix test-process shutdown noise and add route/server integration tests.
