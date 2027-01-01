@@ -2,10 +2,11 @@ import { Link, useNavigate } from "@tanstack/react-router"
 import { Download } from "lucide-react"
 import { useState } from "react"
 import type { FormEvent } from "react"
-import { isAnonymousEmail } from "../../lib/auth"
+import { canClosePullRequest, isAnonymousEmail } from "../../lib/auth"
 import { saveDownloadFile, type DownloadFile } from "../../lib/download-client"
 import type { ClientPullRequestDiffSnapshot } from "../../lib/client-diff-cache"
 import type { PullRequestState } from "../../lib/pulls"
+import type { Actor, RepositoryManifest } from "../../lib/types"
 import { displayOwnerName } from "../../lib/users"
 import { FileDiffView } from "./FileDiffView"
 import { UploadProgressStatus } from "./LoadingStates"
@@ -55,15 +56,10 @@ type UploadProgressView = {
 }
 
 type PullsPanelProps = {
-	actorEmail: string
+	actor: Actor
 	owner: string
 	repo: string
-	repositoryId: string
-	policy: {
-		prsEnabled: boolean
-	}
-	maintainers: Array<{ email: string; permissions?: string[] }>
-	accessGrants: Array<{ email: string }>
+	repository: RepositoryManifest
 	users: Record<string, { ownerName: string }>
 	pullRequests: PullRequestItem[]
 	pullRequestDiffs: Record<string, ClientPullRequestDiffSnapshot>
@@ -103,13 +99,10 @@ type PullsPanelProps = {
 }
 
 export function PullsPanel({
-	actorEmail,
+	actor,
 	owner,
 	repo,
-	repositoryId,
-	policy,
-	maintainers,
-	accessGrants,
+	repository,
 	pullRequests,
 	pullRequestDiffs,
 	users,
@@ -126,6 +119,8 @@ export function PullsPanel({
 	onSignIn,
 	uploadProgress,
 }: PullsPanelProps) {
+	const actorEmail = actor.email
+	const { id: repositoryId, policy, maintainers, access = [] } = repository
 	const [title, setTitle] = useState("")
 	const [body, setBody] = useState("")
 	const [files, setFiles] = useState<File[]>([])
@@ -158,7 +153,7 @@ export function PullsPanel({
 				maintainer.permissions?.includes("settings"),
 		)
 		.map((maintainer) => maintainer.email.toLowerCase())
-	const accessEmails = accessGrants.map((grant) => grant.email.toLowerCase())
+	const accessEmails = access.map((grant) => grant.email.toLowerCase())
 	const actorCanMaintain = () =>
 		mergeMaintainerEmails.includes(actorEmail.toLowerCase()) ||
 		accessEmails.includes(actorEmail.toLowerCase())
@@ -463,7 +458,12 @@ export function PullsPanel({
 										disabled={
 											actionBusy ||
 											selected.state !== "open" ||
-											isAnonymousEmail(actorEmail)
+											isAnonymousEmail(actorEmail) ||
+											!canClosePullRequest(
+												actor,
+												repository,
+												selected.authorEmail,
+											)
 										}
 										onClick={() => {
 											runPullRequestAction(

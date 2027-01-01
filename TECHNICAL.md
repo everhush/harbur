@@ -964,7 +964,6 @@ The following product-description, diagram, configuration, and runtime details d
 6. Global app-data still changes for repository registry, notifications, user state, watch state, snapshot events, and settings; only high-frequency thread records use append files.
 7. The repository header label is hard-coded to “Public repository” even for a visible private repository.
 8. Repository settings and merge privileges do not automatically follow global admin role; admins need repository relationship except for explicitly admin-gated actions such as delete.
-9. PR Close is visually enabled for every signed-in actor but server permission may reject it.
 10. `tsconfig.json` enables `verbatimModuleSyntax`, despite current TanStack guidance warning against it. The checked-in project nevertheless typechecks/builds.
 11. Current TanStack build warns that `createServerFn().inputValidator()` is deprecated in favor of `.validator()`.
 12. Vitest prints `ReferenceError: module is not defined` from React plus a delayed-close warning, yet reports all tests passing and exits successfully.

@@ -55,3 +55,14 @@ export function canOwnRepository(actor: Actor, repository: RepositoryManifest) {
 			maintainer.permissions.includes("settings"),
 	)
 }
+
+export function canClosePullRequest(
+	actor: Actor,
+	repository: RepositoryManifest,
+	authorEmail: string,
+) {
+	return (
+		actor.email === authorEmail ||
+		canMaintainRepository(actor, repository, "triage")
+	)
+}

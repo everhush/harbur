@@ -362,13 +362,10 @@ export function RepositoryPage({
 			) : null}
 			{view === "pulls" ? (
 				<PullsPanel
-					actorEmail={actor.email}
+					actor={actor}
 					owner={owner}
 					repo={repo}
-					repositoryId={manifest.id}
-					policy={manifest.policy}
-					maintainers={manifest.maintainers}
-					accessGrants={manifest.access ?? []}
+					repository={manifest}
 					pullRequests={currentDriveState.pullRequests[manifest.id] ?? []}
 					pullRequestDiffs={pullRequestDiffs}
 					users={currentDriveState.users}

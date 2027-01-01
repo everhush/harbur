@@ -6,7 +6,11 @@ import {
 	APP_TIMING,
 	APP_UPLOAD,
 } from "./app-config"
-import { canMaintainRepository, canOwnRepository } from "./auth"
+import {
+	canClosePullRequest,
+	canMaintainRepository,
+	canOwnRepository,
+} from "./auth"
 import type { ActivityRecord } from "./activity"
 import type { Actor } from "./types"
 import {
@@ -4081,10 +4085,7 @@ export async function closePullRequestInDriveState({
 	if (pullRequest.state !== "open") {
 		throw new Error("Only open pull requests can be closed.")
 	}
-	if (
-		pullRequest.authorEmail !== actor.email &&
-		!canMaintainRepository(actor, repository, "triage")
-	) {
+	if (!canClosePullRequest(actor, repository, pullRequest.authorEmail)) {
 		throw new Error("Pull request close permission is required.")
 	}
 	const now = new Date().toISOString()
